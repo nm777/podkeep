@@ -1,5 +1,6 @@
 import { useToast } from '@/hooks/use-toast';
 import { useUrlHandler } from '@/hooks/use-url-handler';
+import { type Errors } from '@inertiajs/core';
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -9,10 +10,11 @@ const MAX_UPLOAD_BYTES = 512000 * 1024;
 interface UseMediaUploadFormOptions {
     onUploadSuccess?: () => void;
     onClose?: () => void;
+    onError?: (errors: Errors) => void;
     mediaType?: 'audio' | 'video';
 }
 
-export function useMediaUploadForm({ onUploadSuccess, onClose, mediaType = 'audio' }: UseMediaUploadFormOptions) {
+export function useMediaUploadForm({ onUploadSuccess, onClose, onError, mediaType = 'audio' }: UseMediaUploadFormOptions) {
     const { toast } = useToast();
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [inputType, setInputType] = useState<InputType>('file');
@@ -99,6 +101,7 @@ export function useMediaUploadForm({ onUploadSuccess, onClose, mediaType = 'audi
             }
         });
         post(route('library.store'), {
+            onError,
             onSuccess: () => {
                 reset();
                 setSelectedFile(null);
