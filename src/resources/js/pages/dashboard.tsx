@@ -2,6 +2,7 @@ import ChapterEditor from '@/components/chapter-editor';
 import CreateFeedForm from '@/components/create-feed-form';
 import DeleteConfirmDialog from '@/components/delete-confirm-dialog';
 import FeedCard from '@/components/feed-card';
+import FeedOrderEditor from '@/components/feed-order-editor';
 import LibraryItemRow from '@/components/library-item-row';
 import MediaPlayer from '@/components/media-player';
 import MediaUploadButton from '@/components/media-upload-button';
@@ -33,6 +34,7 @@ export default function Dashboard({ activeTab: activeTabProp }: { activeTab?: Ta
     const flash: { success?: string; warning?: string } | undefined = pageProps.flash;
     const activeTab = activeTabProp ?? 'feeds';
     const [playingItem, setPlayingItem] = useState<LibraryItem | null>(null);
+    const [reorderingFeeds, setReorderingFeeds] = useState(false);
     const [feedSearch, setFeedSearch] = useState('');
     const [librarySearch, setLibrarySearch] = useState('');
     const debouncedFeedSearch = useDebouncedValue(feedSearch);
@@ -119,6 +121,7 @@ export default function Dashboard({ activeTab: activeTabProp }: { activeTab?: Ta
                 </Link>
                 <Link
                     href={route('library.index')}
+                    onClick={() => setReorderingFeeds(false)}
                     className={`px-4 py-2 text-sm font-medium transition-colors ${
                         activeTab === 'library' ? 'border-b-2 border-foreground text-foreground' : 'text-muted-foreground hover:text-foreground'
                     }`}
@@ -151,11 +154,20 @@ export default function Dashboard({ activeTab: activeTabProp }: { activeTab?: Ta
             </div>
 
             <div className="mt-4">
-                {activeTab === 'feeds' ? (
+                {activeTab === 'feeds' && reorderingFeeds ? (
+                    <FeedOrderEditor feeds={feeds} onClose={() => setReorderingFeeds(false)} />
+                ) : activeTab === 'feeds' ? (
                     <>
                         {feeds.length > 0 && (
-                            <div className="mb-3">
-                                <SearchInput value={feedSearch} onChange={setFeedSearch} placeholder="Search feeds..." />
+                            <div className="mb-3 flex items-center gap-2">
+                                <div className="min-w-0 flex-1">
+                                    <SearchInput value={feedSearch} onChange={setFeedSearch} placeholder="Search feeds..." />
+                                </div>
+                                {feeds.length > 1 && (
+                                    <Button variant="outline" size="sm" onClick={() => setReorderingFeeds(true)}>
+                                        Reorder feeds
+                                    </Button>
+                                )}
                             </div>
                         )}
                         {feeds.length === 0 ? (

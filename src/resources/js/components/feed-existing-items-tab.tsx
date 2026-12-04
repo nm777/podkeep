@@ -2,7 +2,7 @@ import FeedExistingItemRow from '@/components/feed-existing-item-row';
 import { type FeedItemForm, resequence, sortFeedItems } from '@/components/feed-item-utils';
 import SearchInput from '@/components/search-input';
 import { Button } from '@/components/ui/button';
-import { useFeedItemReorder } from '@/hooks/use-feed-item-reorder';
+import { useListReorder } from '@/hooks/use-list-reorder';
 import { type LibraryItem } from '@/types';
 
 interface FeedExistingItemsTabProps {
@@ -35,7 +35,7 @@ export default function FeedExistingItemsTab({
             ({ item }) =>
                 !debouncedItemSearch || getLibraryItem(item.library_item_id)?.title.toLowerCase().includes(debouncedItemSearch.toLowerCase()),
         );
-    const { handleDragStart, handleDragOver, handleDrop, handleTouchEnd } = useFeedItemReorder(items, (items) => {
+    const { handleDragStart, handleDragEnd, handleDragOver, handleDrop, handleTouchEnd } = useListReorder(items, (items) => {
         onItemsChange(resequence(items, feedType === 'append'));
     });
 
@@ -92,6 +92,7 @@ export default function FeedExistingItemsTab({
                                 feedType={feedType}
                                 displayDate={displayDates[item.library_item_id] ?? item.display_date ?? ''}
                                 onDragStart={() => handleDragStart(index)}
+                                onDragEnd={handleDragEnd}
                                 onDragOver={handleDragOver}
                                 onDrop={(event) => handleDrop(event, index)}
                                 onTouchEnd={handleTouchEnd}

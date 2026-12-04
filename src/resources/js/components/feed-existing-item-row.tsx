@@ -9,6 +9,7 @@ interface FeedExistingItemRowProps {
     feedType: 'static' | 'append';
     displayDate: string;
     onDragStart: () => void;
+    onDragEnd: () => void;
     onDragOver: React.DragEventHandler<HTMLDivElement>;
     onDrop: React.DragEventHandler<HTMLDivElement>;
     onTouchEnd: React.TouchEventHandler<HTMLSpanElement>;
@@ -22,6 +23,7 @@ export default function FeedExistingItemRow({
     feedType,
     displayDate,
     onDragStart,
+    onDragEnd,
     onDragOver,
     onDrop,
     onTouchEnd,
@@ -31,13 +33,14 @@ export default function FeedExistingItemRow({
     return (
         <div
             draggable
-            data-feed-item-index={index}
+            data-reorder-index={index}
             onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
             onDragOver={onDragOver}
             onDrop={onDrop}
             className="flex cursor-move items-center gap-3 px-4 py-3 hover:bg-muted/50"
         >
-            <span className="-m-2 touch-none p-2 select-none" onTouchStart={onDragStart} onTouchEnd={onTouchEnd}>
+            <span className="-m-2 touch-none p-2 select-none" onTouchStart={onDragStart} onTouchEnd={onTouchEnd} onTouchCancel={onDragEnd}>
                 <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground" />
             </span>
             <FeedLibraryItemInfo item={libraryItem} />

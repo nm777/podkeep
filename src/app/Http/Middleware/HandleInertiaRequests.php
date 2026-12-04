@@ -59,7 +59,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'feeds' => Inertia::defer(fn (): array => $request->user()
-                ? $request->user()->feeds()->latest()->get()->toArray()
+                ? $request->user()->feeds()->inDisplayOrder()->get()->toArray()
                 : []),
         ];
     }

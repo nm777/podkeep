@@ -32,7 +32,7 @@ Route::middleware(['auth', 'verified', 'approved'])->group(function () {
     $dashboardData = function () {
         $feeds = Auth::user()->feeds()
             ->withCount('items')
-            ->latest()
+            ->inDisplayOrder()
             ->get();
         $libraryItems = Auth::user()->libraryItems()
             ->with('mediaFile.chapters', 'feeds')
@@ -47,7 +47,7 @@ Route::middleware(['auth', 'verified', 'approved'])->group(function () {
 
     Route::get('feeds', function () use ($dashboardData) {
         if (request()->expectsJson()) {
-            return response()->json(Auth::user()->feeds()->latest()->get());
+            return response()->json(Auth::user()->feeds()->inDisplayOrder()->get());
         }
 
         return Inertia::render('dashboard', array_merge($dashboardData(), ['activeTab' => 'feeds']));
@@ -57,6 +57,7 @@ Route::middleware(['auth', 'verified', 'approved'])->group(function () {
         return Inertia::render('dashboard', array_merge($dashboardData(), ['activeTab' => 'library']));
     })->name('library.index');
 
+    Route::put('feeds/order', [FeedController::class, 'reorder'])->name('feeds.reorder');
     Route::resource('feeds', FeedController::class)->only(['store', 'update', 'destroy']);
     Route::get('feeds/{feed}/edit', [FeedController::class, 'edit'])->name('feeds.edit');
 

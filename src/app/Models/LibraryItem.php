@@ -195,6 +195,7 @@ class LibraryItem extends Model
     public function feeds()
     {
         return $this->belongsToMany(Feed::class, 'feed_items')
+            ->inDisplayOrder()
             ->withPivot('sequence')
             ->withTimestamps();
     }

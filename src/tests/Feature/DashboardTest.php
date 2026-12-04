@@ -57,3 +57,54 @@ test('shared feeds prop passes is_hidden_from_selector through for both states',
         ->and($byTitle['Hidden From Picker'])->toBe(true)
         ->and($byTitle['Visible In Picker'])->toBe(false);
 });
+
+test('saved feed order is shared across lists and new feeds follow ordered feeds', function () {
+    $user = User::factory()->create();
+    $favorite = Feed::factory()->for($user)->create(['created_at' => now()->subDay()]);
+    $recent = Feed::factory()->for($user)->create();
+    $item = LibraryItem::factory()->for($user)->create();
+    $item->feeds()->attach([$recent->id, $favorite->id], ['sequence' => 0]);
+
+    $this->actingAs($user);
+    expect(array_column($this->getJson('/feeds')->json(), 'id'))->toBe([$recent->id, $favorite->id]);
+
+    $this->put(route('feeds.reorder'), ['feed_ids' => [$favorite->id, $recent->id]])
+        ->assertRedirect(route('dashboard'));
+
+    $newFeed = Feed::factory()->for($user)->create();
+    $expected = [$favorite->id, $recent->id, $newFeed->id];
+
+    expect(array_column($this->get('/feeds')->inertiaProps('feeds'), 'id'))->toBe($expected)
+        ->and(array_column($this->getJson('/feeds')->json(), 'id'))->toBe($expected);
+
+    $this->get('/library')->assertInertia(fn ($page) => $page
+        ->where('feeds', fn ($feeds) => $feeds->pluck('id')->all() === $expected)
+        ->where('libraryItems.0.feeds.0.id', $favorite->id));
+
+    $this->get(route('feeds.edit', $favorite))->assertInertia(fn ($page) => $page
+        ->loadDeferredProps(fn ($reload) => $reload
+            ->where('feeds', fn ($feeds) => $feeds->pluck('id')->all() === $expected)));
+
+    $apiFeeds = $this->withToken($user->createToken('test')->plainTextToken)->getJson('/api/v1/feeds')->assertOk();
+    expect(array_column($apiFeeds->json('data'), 'id'))->toBe($expected);
+});
+
+test('feed reorder rejects foreign, missing, and duplicate ids without changing the order', function () {
+    $user = User::factory()->create();
+    $first = Feed::factory()->for($user)->create();
+    $second = Feed::factory()->for($user)->create();
+    $foreign = Feed::factory()->create();
+
+    $this->actingAs($user);
+    $this->putJson(route('feeds.reorder'), ['feed_ids' => [$first->id, $foreign->id]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('feed_ids');
+    $this->putJson(route('feeds.reorder'), ['feed_ids' => [$first->id]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('feed_ids');
+    $this->putJson(route('feeds.reorder'), ['feed_ids' => [$first->id, $first->id]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('feed_ids.1');
+
+    expect(array_column($this->getJson('/feeds')->json(), 'id'))->toBe([$second->id, $first->id]);
+});

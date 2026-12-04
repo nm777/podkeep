@@ -21,7 +21,7 @@ class FeedController extends Controller
     {
         $feeds = Auth::user()->feeds()
             ->withCount('items')
-            ->latest()
+            ->inDisplayOrder()
             ->get();
 
         return FeedResource::collection($feeds)

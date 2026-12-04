@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\FeedRequest;
+use App\Http\Requests\ReorderFeedsRequest;
 use App\Models\Feed;
 use App\Models\MediaFile;
 use App\Services\FeedItemOrderingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class FeedController extends Controller
@@ -20,13 +23,35 @@ class FeedController extends Controller
      */
     public function index()
     {
-        $feeds = Auth::user()->feeds()->latest()->get();
+        $feeds = Auth::user()->feeds()->inDisplayOrder()->get();
 
         if (request()->expectsJson()) {
             return response()->json($feeds);
         }
 
         return redirect()->route('dashboard');
+    }
+
+    public function reorder(ReorderFeedsRequest $request): RedirectResponse
+    {
+        $user = $request->user();
+        $positions = array_flip(array_map(intval(...), $request->validated('feed_ids')));
+
+        DB::transaction(function () use ($user, $positions): void {
+            $feeds = $user->feeds()->orderBy('id')->lockForUpdate()->pluck('id');
+
+            if ($feeds->count() !== count($positions) || $feeds->contains(fn (int $id): bool => ! isset($positions[$id]))) {
+                throw ValidationException::withMessages([
+                    'feed_ids' => 'The feed list has changed. Cancel and reopen Reorder feeds to try again.',
+                ]);
+            }
+
+            foreach ($feeds as $id) {
+                $user->feeds()->whereKey($id)->toBase()->update(['position' => $positions[$id]]);
+            }
+        });
+
+        return redirect()->route('dashboard')->with('success', 'Feed order saved.');
     }
 
     /**
