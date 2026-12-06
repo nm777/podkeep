@@ -75,6 +75,14 @@ PHP 8.4 (Laravel 13), TypeScript (React 19+): Follow standard conventions
 - Unless instructed otherwise, iterate until all tasks is complete and the feature is fully finished.
 - If there are any questions along the way, choose the most likely choice and continue. Don't stop and prompt me.
 
+### Before Committing or Pushing
+
+- Read `.github/workflows/lint.yml` and `.github/workflows/tests.yml` and run every check they define against the final source, including the **entire Pest suite**. Targeted tests are for iteration; they do not replace the full suite before a push.
+- Use the ephemeral containers below. Install dependencies from the committed lockfiles (`composer install` and `npm ci`) so checks use the same dependencies as CI.
+- Required checks currently are: `vendor/bin/pint --test`, `npm run format:check`, `npx eslint .`, `npm run types`, `npm run build`, `vendor/bin/phpstan analyse --no-progress`, `FALLOW_CACHE_DIR=/tmp/fallow npx fallow audit --base origin/main`, and `php artisan test --compact`. Run these from the Laravel application root (`src`). Use the Node version in `src/.nvmrc` for frontend checks.
+- Fallow needs the repository's `.git` directory and `origin/main`; mount the whole checkout for frontend checks and fetch the base if it is missing. Run ESLint without `--fix` for final verification (`npm run lint` modifies files).
+- Fix every failure and rerun affected checks after edits. Commit and push only after all required checks pass. If a check cannot run, report the blocker and leave the push pending.
+
 ### Subagent Scope
 
 When dispatching work to subagents, the **orchestrating agent** retains responsibility for the rules above. Subagents should:
@@ -104,19 +112,20 @@ When dispatching work to subagents, the **orchestrating agent** retains responsi
 
 ### Running Tests, Static Analysis & Formatting (Ephemeral Containers)
 
-The host has **no PHP, Node, or npm** installed. Run all PHP/JS tooling in **throwaway containers** started with `docker run --rm` against the pre-built `podkeep-app:latest` image, bind-mounting the dev source. Because of `--rm`, the container is discarded the moment the command exits — it never touches the running production containers.
+The host has **no PHP, Node, or npm** installed. Run PHP tooling in **throwaway containers** started with `docker run --rm` against the pre-built `podkeep-app:latest` image, bind-mounting the dev source. Use the Node container below for frontend checks. Because of `--rm`, the container is discarded the moment the command exits — it never touches the running production containers.
 
-The prefix is the same for every tool; only `--entrypoint` and the trailing arguments change. `--entrypoint` is overridden so the image's `docker-entrypoint.sh` (which runs production migrations against a DB that doesn't exist here) is skipped. Tests use SQLite `:memory:` (`phpunit.xml`), so **no database container is required**. The bind mount means host edits are visible immediately — no `cp` syncing.
+Override `--entrypoint` so the image's `docker-entrypoint.sh` (which runs production migrations against a DB that doesn't exist here) is skipped. Tests use SQLite `:memory:` (`phpunit.xml`), so **no database container is required**. Mount the whole repository for tests: some tests read Docker and deployment files outside `src`. The bind mount means host edits are visible immediately — no `cp` syncing.
 
 **Tests (Pest):**
 ```bash
 docker run --rm \
-  -v /home/nate/src/podkeep/src:/var/www/html \
-  -w /var/www/html \
+  -v /home/nate/src/podkeep:/workspace \
+  -w /workspace/src \
   --entrypoint php \
   podkeep-app:latest \
-  artisan test [test-file-paths...] [--filter=...]
+  artisan test --compact
 ```
+For a targeted iteration, append a test file path or `--filter=...`.
 
 **PHPStan (static analysis):**
 ```bash
@@ -131,11 +140,13 @@ docker run --rm \
 **Pint (formatting, apply to changed files):**
 ```bash
 docker run --rm \
-  -v /home/nate/src/podkeep/src:/var/www/html \
-  -w /var/www/html \
-  --entrypoint vendor/bin/pint \
+  -v /home/nate/src/podkeep:/workspace \
+  -w /workspace/src \
+  --entrypoint sh \
   podkeep-app:latest \
-  --dirty
+  -c 'git config --global --add safe.directory /workspace &&
+      vendor/bin/pint --dirty --format agent &&
+      vendor/bin/pint --test'
 ```
 
 **Refresh dependencies when `vendor/` is stale** (`/vendor` is gitignored; if you see `Class not found` / missing-binary errors, it is out of sync with `composer.json`):
@@ -148,10 +159,28 @@ docker run --rm \
   install --no-interaction --prefer-dist
 ```
 
+**Frontend checks (run from the repository root):**
+```bash
+podkeep_node_version=$(tr -d 'v\n' < src/.nvmrc)
+docker run --rm \
+  -v "$PWD:/workspace" \
+  -w /workspace/src \
+  --entrypoint sh \
+  "node:${podkeep_node_version}-alpine" \
+  -c 'apk add --no-cache git &&
+      git config --global --add safe.directory /workspace &&
+      npm ci &&
+      npm run format:check &&
+      npx eslint . &&
+      npm run types &&
+      npm run build &&
+      FALLOW_CACHE_DIR=/tmp/fallow npx fallow audit --base origin/main'
+```
+
 **The correct workflow for any change:**
 1. Edit files on the host.
-2. Run tests / pint / phpstan via the ephemeral `docker run --rm` commands above (the bind mount picks up edits instantly).
+2. Run every check in **Before Committing or Pushing** via ephemeral `docker run --rm` containers (the bind mount picks up edits instantly). Apply Pint to changed PHP files, then verify the full tree with `--test`.
 3. When clean, commit the source changes.
-4. For frontend changes specifically: the user rebuilds the Docker images and redeploys — the Dockerfile's `frontend` stage runs `npm run build` during image build, producing correct assets from current source. (Node/npm/fallow are not installed on the host; install them transiently inside an ephemeral container if a host-side frontend tool run is ever needed.)
+4. For frontend changes specifically: the user rebuilds the Docker images and redeploys — the Dockerfile's `frontend` stage runs `npm run build` during image build, producing correct assets from current source.
 
 <!-- MANUAL ADDITIONS END -->

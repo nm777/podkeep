@@ -2,7 +2,9 @@
 
 use App\Models\User;
 
-test('dashboard displays user feeds', function () {
+test('dashboard displays user feeds newest first when creation times match', function () {
+    $this->freezeTime();
+
     $user = User::factory()->create();
 
     $feed1 = $user->feeds()->create([
@@ -28,10 +30,12 @@ test('dashboard displays user feeds', function () {
     $response->assertStatus(200);
     $response->assertInertia(fn ($page) => $page
         ->has('feeds', 2)
-        ->where('feeds.0.title', 'Test Feed 1')
-        ->where('feeds.0.is_public', 1)
-        ->where('feeds.1.title', 'Test Feed 2')
-        ->where('feeds.1.is_public', 0)
+        ->where('feeds.0.id', $feed2->id)
+        ->where('feeds.0.title', 'Test Feed 2')
+        ->where('feeds.0.is_public', 0)
+        ->where('feeds.1.id', $feed1->id)
+        ->where('feeds.1.title', 'Test Feed 1')
+        ->where('feeds.1.is_public', 1)
     );
 });
 
