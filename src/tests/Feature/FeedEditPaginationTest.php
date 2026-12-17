@@ -18,6 +18,8 @@ it('returns the full user library on feed edit page (no cap)', function () {
         LibraryItem::factory()->create([
             'user_id' => $user->id,
             'media_file_id' => $mediaFile->id,
+            'source_type' => 'url',
+            'source_url' => "https://example.com/audio-{$i}.mp3",
         ]);
     }
 

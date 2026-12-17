@@ -164,6 +164,8 @@ it('uses consolidated validation rules from web form request', function () {
 });
 
 it('maintains backward compatibility with url field', function () {
+    Queue::fake([ProcessMediaFile::class]);
+
     $user = User::factory()->create();
 
     // Test old url field still works
@@ -179,10 +181,15 @@ it('maintains backward compatibility with url field', function () {
         'user_id' => $user->id,
         'title' => 'Test Audio',
         'source_type' => 'url',
+        'source_url' => 'https://example.com/audio.mp3',
     ]);
+
+    Queue::assertPushed(ProcessMediaFile::class, 1);
 });
 
 it('processes new source_url field correctly', function () {
+    Queue::fake([ProcessMediaFile::class]);
+
     $user = User::factory()->create();
 
     // Test new source_url field works
@@ -199,7 +206,10 @@ it('processes new source_url field correctly', function () {
         'user_id' => $user->id,
         'title' => 'Test Audio',
         'source_type' => 'url',
+        'source_url' => 'https://example.com/audio.mp3',
     ]);
+
+    Queue::assertPushed(ProcessMediaFile::class, 1);
 });
 
 it('detects duplicate file uploads by hash', function () {

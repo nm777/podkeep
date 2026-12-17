@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Requests\LibraryItemRequest;
+use App\Jobs\ProcessMediaFile;
 use App\Models\LibraryItem;
 use App\Models\MediaFile;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Services\SourceProcessors\LibraryItemFactory;
 use App\Services\SourceProcessors\SourceProcessorFactory;
 use App\Services\SourceProcessors\UrlSourceProcessor;
 use App\Services\SourceProcessors\UrlStrategy;
+use Illuminate\Support\Facades\Queue;
 
 describe('UrlSourceProcessor consolidation', function () {
     beforeEach(function () {
@@ -107,6 +109,8 @@ describe('UrlSourceProcessor consolidation', function () {
     });
 
     it('delegates URL duplicate analysis to UnifiedDuplicateProcessor when no duplicate found', function () {
+        Queue::fake([ProcessMediaFile::class]);
+
         $duplicateProcessor = Mockery::mock(UnifiedDuplicateProcessor::class);
         $duplicateProcessor->shouldReceive('analyzeUrlDuplicate')
             ->once()
@@ -140,6 +144,8 @@ describe('UrlSourceProcessor consolidation', function () {
         expect($libraryItem->source_url)->toBe('https://example.com/new-audio.mp3');
         expect($libraryItem->media_file_id)->toBeNull();
         expect($message)->toBe('URL added successfully. Processing...');
+
+        Queue::assertPushed(ProcessMediaFile::class, 1);
     });
 
     it('integrates end-to-end via SourceProcessorFactory with real UnifiedDuplicateProcessor', function () {

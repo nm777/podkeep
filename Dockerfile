@@ -1,8 +1,9 @@
-FROM php:8.4-fpm-alpine@sha256:c0e41e0c856bf97b2e749f40a804031ce938d0d496c4c7d91ad416d993172826 AS base
+FROM php:8.4-fpm-alpine@sha256:79111088ee21accdd4e28b7875cfeebc8d944e9c2a79857d1332fb0adc2d3856 AS base
 
 WORKDIR /var/www/html
 
-RUN apk add --no-cache \
+RUN sed -i 's|https://cdn.alpinelinux.org/|https://dl-cdn.alpinelinux.org/alpine/|' /etc/apk/repositories \
+    && apk add --no-cache \
     autoconf \
     curl \
     ffmpeg \
@@ -65,7 +66,7 @@ RUN apk add --no-cache \
     npm \
     pkgconfig
 
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS frontend
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS frontend
 
 WORKDIR /app
 COPY src/package*.json ./
@@ -123,7 +124,7 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction \
 
 RUN apk add --no-cache su-exec
 
-FROM nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS web
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS web
 
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=app /var/www/html/public /var/www/html/public

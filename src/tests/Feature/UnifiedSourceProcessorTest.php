@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Requests\LibraryItemRequest;
+use App\Jobs\ProcessMediaFile;
 use App\Models\LibraryItem;
 use App\Models\MediaFile;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Services\SourceProcessors\UploadStrategy;
 use App\Services\SourceProcessors\UrlStrategy;
 use App\Services\SourceProcessors\YouTubeStrategy;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -99,6 +101,8 @@ describe('UnifiedSourceProcessor', function () {
         });
 
         it('processes new URL without duplicates', function () {
+            Queue::fake([ProcessMediaFile::class]);
+
             $validated = [
                 'title' => 'Test URL',
                 'description' => 'Test URL Description',
@@ -119,6 +123,8 @@ describe('UnifiedSourceProcessor', function () {
             expect($libraryItem->source_type)->toBe('url');
             expect($libraryItem->source_url)->toBe('https://example.com/new-audio.mp3');
             expect($message)->toBe('URL added successfully. Processing...');
+
+            Queue::assertPushed(ProcessMediaFile::class, 1);
         });
 
         it('processes duplicate URL correctly', function () {
