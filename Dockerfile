@@ -1,4 +1,4 @@
-FROM php:8.4-fpm-alpine@sha256:ff9e382560ae37f74671aacae0803d72bb60604a6b06e196be4adc3bf80a9b5c AS base
+FROM php:8.4-fpm-alpine@sha256:d17ceb771c11fd5d5afa8c5a520224a0dc21fa9ed86800e5d7d0b5dd53305a8f AS base
 
 WORKDIR /var/www/html
 
