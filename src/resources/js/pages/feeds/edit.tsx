@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import AppLayout from '@/layouts/app-layout';
 import { type Feed, type LibraryItem } from '@/types';
-import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
 import { Head, Link, useForm } from '@inertiajs/react';
+import * as Tabs from '@radix-ui/react-tabs';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -32,7 +32,7 @@ interface FeedForm {
 const DETAILS_TAB = 0;
 const ITEMS_TAB = 1;
 const tabClassName =
-    'min-h-11 flex-1 border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-ring data-selected:border-primary data-selected:text-foreground';
+    'min-h-11 flex-1 border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-ring data-[state=active]:border-primary data-[state=active]:text-foreground';
 const panelClassName = 'min-h-0 flex-1 space-y-3 overflow-y-auto py-4';
 
 function isItemError(field: string) {
@@ -85,20 +85,26 @@ function EditFeedForm({
     };
 
     return (
-        <TabGroup selectedIndex={selectedTab} onChange={onTabChange} className="flex min-h-0 flex-1 flex-col">
-            <TabList aria-label="Edit feed" className="flex shrink-0 border-b">
-                <Tab className={tabClassName}>Details</Tab>
-                <Tab className={tabClassName}>Feed Items ({data.items.length})</Tab>
-                <Tab className={tabClassName}>Add Media ({availableLibraryItems.length})</Tab>
-            </TabList>
+        <Tabs.Root value={String(selectedTab)} onValueChange={(value) => onTabChange(Number(value))} className="flex min-h-0 flex-1 flex-col">
+            <Tabs.List aria-label="Edit feed" className="flex shrink-0 border-b">
+                <Tabs.Trigger value="0" className={tabClassName}>
+                    Details
+                </Tabs.Trigger>
+                <Tabs.Trigger value="1" className={tabClassName}>
+                    Feed Items ({data.items.length})
+                </Tabs.Trigger>
+                <Tabs.Trigger value="2" className={tabClassName}>
+                    Add Media ({availableLibraryItems.length})
+                </Tabs.Trigger>
+            </Tabs.List>
 
-            <TabPanels className="flex min-h-0 flex-1 flex-col">
-                <TabPanel unmount={false} className={panelClassName}>
+            <div className="flex min-h-0 flex-1 flex-col">
+                <Tabs.Content value="0" forceMount className={`${panelClassName} data-[state=inactive]:hidden`}>
                     <form id="edit-feed-form" onSubmit={handleSubmit} onInvalidCapture={showInvalidDetails} className="space-y-4">
                         <FeedFormFields data={data} setData={setData} errors={errors} />
                     </form>
-                </TabPanel>
-                <TabPanel className={panelClassName}>
+                </Tabs.Content>
+                <Tabs.Content value="1" className={panelClassName}>
                     <InputError message={itemError} />
                     <FeedExistingItemsTab
                         items={data.items}
@@ -113,8 +119,8 @@ function EditFeedForm({
                         }
                         onItemSearchChange={setItemSearch}
                     />
-                </TabPanel>
-                <TabPanel className={panelClassName}>
+                </Tabs.Content>
+                <Tabs.Content value="2" className={panelClassName}>
                     <FeedAddMediaTab
                         items={data.items}
                         feedType={data.feed_type}
@@ -124,8 +130,8 @@ function EditFeedForm({
                         onItemsChange={(items) => setData('items', items)}
                         onAddMediaSearchChange={setAddMediaSearch}
                     />
-                </TabPanel>
-            </TabPanels>
+                </Tabs.Content>
+            </div>
 
             <div className="flex shrink-0 justify-end gap-2 border-t py-3">
                 <Button asChild variant="outline">
@@ -135,7 +141,7 @@ function EditFeedForm({
                     {processing ? 'Saving...' : 'Save Changes'}
                 </Button>
             </div>
-        </TabGroup>
+        </Tabs.Root>
     );
 }
 
